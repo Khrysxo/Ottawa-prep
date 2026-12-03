@@ -140,7 +140,7 @@ function loadExt(id){var o=topicById(id),box=$("ext");if(!o||!box)return;var q=o
 
 /* ---- lecture cases ---- */
 var caseIx=0,casePick=null,caseOrder={};
-function casesPage(){return '<h2>Lecture cases</h2><div class="mut">Every slide from your sessions, as a case (Session 1: 15 cases; Session 2: Guyana Residents Session Cases 8-16; Session 3: neuro & spine; uOttawa Prep for Call lectures: bowel & mesentery, hepatobiliary & pancreas, acute urology). Look, commit to an answer, then reveal the full teaching.</div><div id="caseBox"></div>';}
+function casesPage(){return '<h2>Lecture cases</h2><div class="mut">Every slide from your sessions, as a case (Session 1: 15 cases; Session 2: Guyana Residents Session Cases 8-16; Session 3: neuro & spine). Look, commit to an answer, then reveal the full teaching.</div><div id="caseBox"></div>';}
 window.openCase=function(cid){for(var i=0;i<CASES.length;i++){if(CASES[i].id===cid)caseIx=i;}casePick=null;go("cases");};
 function caseDraw(){var c=CASES[caseIx],o=topicById(c.topic),box=$("caseBox");if(!caseOrder[c.id])caseOrder[c.id]=shuffle(c.opts.map(function(x,i){return i;}));var ord=caseOrder[c.id];
  var h='<div class="row" style="margin:8px 0">'+CASES.map(function(x,i){return '<button class="fbtn'+(i===caseIx?" on":"")+'" onclick="caseGo('+i+')">'+(i+1)+(S.cases[x.id]?" &#10003;":"")+'</button>';}).join("")+'</div>';
