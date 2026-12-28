@@ -48,7 +48,7 @@ function sylStats(list){var t=list.length,d=0,c=0,p=0;list.forEach(function(i){v
 function activeDays(){var n=0;for(var k in S.days){if(S.days[k]>0)n++;}return n;}
 function pace(){if(S.pace>0)return S.pace;var d=sylStats(sylItems()).d,ad=activeDays();return ad>=3&&d>0?Math.max(1,Math.round(d/ad*10)/10):3;}
 function daysLeft(){return Math.ceil(sylStats(sylItems()).left/pace());}
-function toTarget(){if(!S.target)return null;var t=new Date(S.target+"T23:59:00");return Math.max(0,Math.ceil((t-new Date())/864e5));}
+function toTarget(){return null;if(!S.target)return null;var t=new Date(S.target+"T23:59:00");return Math.max(0,Math.ceil((t-new Date())/864e5));}
 window.sylTick=function(id){S.syl=S.syl||{};if(S.syl[id])delete S.syl[id];else{S.syl[id]=1;addXP(5,"syllabus item");}save();hdr();render();};
 window.setPace=function(v){S.pace=Math.max(0,parseFloat(v)||0);save();hdr();render();};
 window.setTarget=function(v){S.target=v||"";save();render();};
@@ -56,7 +56,8 @@ window.sylTog=function(id){S.open["syl_"+id]=!S.open["syl_"+id];save();render();
 function sylPage(){var all=sylItems(),st=sylStats(all),pc=pace(),tt=toTarget();
  var h='<h2>Syllabus tracker</h2><div class="mut">ABR Essentials of Radiology study guide &middot; '+SYL.length+' sections &middot; '+st.t+' items. An item is done when every linked topic is marked complete, or when you tick it yourself (for items not in the app yet, tick once you have studied them elsewhere).</div>';
  h+='<div class="card hero">'+ringSvg(st.t?st.d/st.t:0,"#34d399")+'<div style="flex:1;min-width:200px"><div class="big">'+daysLeft()+' days</div><div class="mut">left to finish the syllabus at '+pc+' items/day'+(S.pace>0?'':' (auto)')+'</div><div style="margin-top:8px"><b>'+st.d+'</b> done &middot; <b>'+st.p+'</b> in progress &middot; <b>'+(st.t-st.d-st.p)+'</b> not started</div><div class="sm mut">Covered in this app: '+st.c+'/'+st.t+' items &middot; not in the app yet: '+(st.t-st.c)+'</div>'+(tt!==null?'<div class="sm" style="margin-top:4px">Target date: <b>'+tt+'</b> days away &middot; needs <b>'+(tt?Math.ceil(st.left/tt*10)/10:st.left)+'</b> items/day</div>':'')+'</div></div>';
- h+='<div class="card"><div class="row" style="align-items:center;gap:10px"><label class="sm">Items per study day <input type="number" min="0" step="0.5" value="'+(S.pace||"")+'" placeholder="auto ('+pc+')" style="width:90px" onchange="setPace(this.value)"></label><label class="sm">Target date (optional) <input type="date" value="'+esc(S.target||"")+'" onchange="setTarget(this.value)"></label></div><div class="sm mut" style="margin-top:6px">Auto pace = items you have finished per day you studied (3/day until you have 3 study days).</div></div>';
+ if(window.EXAMPLAN)h+=EXAMPLAN.card({left:st.left,unit:'syllabus items',need:st.left?daysLeft():0,what:'the ABR syllabus'});
+ h+='<div class="card"><div class="row" style="align-items:center;gap:10px"><label class="sm">Items per study day <input type="number" min="0" step="0.5" value="'+(S.pace||"")+'" placeholder="auto ('+pc+')" style="width:90px" onchange="setPace(this.value)"></label></div><div class="sm mut" style="margin-top:6px">Auto pace = items you have finished per day you studied (3/day until you have 3 study days).</div></div>';
  SYL.forEach(function(s){var ss=sylStats(s.items),op=S.open["syl_"+s.id];
   h+='<div class="card" style="border-left:4px solid '+s.color+'"><div class="row" style="cursor:pointer;align-items:center" onclick="sylTog(\''+s.id+'\')"><b style="flex:1">'+esc(s.title)+'</b><span class="sm">'+ss.d+'/'+ss.t+' done</span><span class="pill">'+(ss.left?('~'+Math.ceil(ss.left/pc)+' days'):'complete')+'</span><span>'+(op?'&#9662;':'&#9656;')+'</span></div><div class="sm mut">In app: '+ss.c+'/'+ss.t+' items &middot; not covered: '+(ss.t-ss.c)+'</div><div class="bar" style="margin-top:4px"><i style="width:'+(ss.t?100*ss.d/ss.t:0)+'%;background:'+s.color+'"></i></div>';
   if(op){h+='<div style="margin-top:8px">';s.items.forEach(function(it){var f=itFrac(it),dn=f>=1,ic=dn?'<span style="color:#34d399">&#10003;</span>':(f>0?'<span style="color:#fbbf24">&#9680;</span>':(it.tp.length?'<span style="color:#22d3ee">&#9675;</span>':'<span style="color:#64748b">&#10007;</span>'));
@@ -65,7 +66,7 @@ function sylPage(){var all=sylItems(),st=sylStats(all),pc=pace(),tt=toTarget();
   h+='</div>';});
  return h;}
 function topicById(id){for(var i=0;i<CH.length;i++){var t=CH[i].topics||[];for(var j=0;j<t.length;j++)if(t[j].id===id)return t[j];}return null;}
-function hdr(){var rk=rank();$("hdrXP").innerHTML="<b>"+S.xp+"</b> XP &middot; "+rk.r[1];$("hdrDays").innerHTML="<b>"+daysLeft()+"</b> days to finish";$("hdrStreak").innerHTML="&#128293; <b>"+S.streak+"</b>";}
+function hdr(){var rk=rank();$("hdrXP").innerHTML="<b>"+S.xp+"</b> XP &middot; "+rk.r[1];$("hdrDays").innerHTML=window.EXAMPLAN?"<b>"+EXAMPLAN.daysTo()+"</b> days to exam · "+daysLeft()+" to finish":"<b>"+daysLeft()+"</b> days to finish";$("hdrStreak").innerHTML="&#128293; <b>"+S.streak+"</b>";}
 
 /* ---- images ---- */
 function fig(id,cap){var s=SLIDES[id]||{};var src=IMGS[id]||"";return '<figure class="fig"><img loading="lazy" alt="'+esc(s.t||id)+'" src="'+src+'" data-lb="'+id+'"><figcaption>'+esc(cap||((s.n?s.n+" - ":"")+(s.t||"")))+'</figcaption></figure>';}
@@ -104,6 +105,7 @@ function ringSvg(p,col){var r=40,c=2*Math.PI*r,o=c*(1-p);return '<svg class="rin
 function dash(){var rk=rank(),done=S.days[today()]||0,nx=rk.n?Math.min(1,(S.xp-rk.r[0])/(rk.n[0]-rk.r[0])):1;
  var h='<h2>On Call Prep Cases</h2><div class="mut">ABR Essentials of Radiology syllabus</div>';var sst=sylStats(sylItems());
  h+='<div class="card hero">'+ringSvg(sst.t?sst.d/sst.t:0,"#34d399")+'<div style="flex:1;min-width:200px"><div class="big">'+daysLeft()+' days</div><div class="mut">left to finish the syllabus at '+pace()+' items/day</div><div class="sm" style="margin-top:4px">Syllabus: <b>'+sst.d+'/'+sst.t+'</b> done &middot; in app <b>'+sst.c+'</b> &middot; not covered <b>'+(sst.t-sst.c)+'</b>'+(toTarget()!==null?' &middot; target in <b>'+toTarget()+'</b> days':'')+'</div><div style="margin-top:8px">Today: <b>'+done+'/'+S.goal+'</b> questions &middot; streak <b>'+S.streak+'</b> &middot; '+rk.r[1]+'</div><div class="bar" style="margin-top:6px"><i style="width:'+(nx*100)+'%"></i></div><div class="sm mut">'+(rk.n?(rk.n[0]-S.xp)+" XP to "+rk.n[1]:"Top rank reached")+'</div></div></div>';
+ if(window.EXAMPLAN)h+=EXAMPLAN.card({left:sst.left,unit:'syllabus items',need:sst.left?daysLeft():0,what:'the ABR syllabus'});
  h+='<div class="row"><button class="btn" onclick="quickStart(10)">Start today\'s 10</button><button class="btn g" onclick="go(\'syl\')">Syllabus tracker</button><button class="btn g" onclick="go(\'cases\')">Lecture cases</button><button class="btn g" onclick="contTopic()">Continue reading</button></div>';
  h+='<div class="one"><span class="lab">One thing today</span>'+esc(tipOfDay())+'</div>';
  h+='<h3>Section suites</h3><div class="grid">';
@@ -118,9 +120,9 @@ window.contTopic=function(){for(var i=0;i<CH.length;i++){var t=CH[i].topics||[];
 /* ---- study plan ---- */
 var WEEKS=[["Week 1","19-25 Nov",["vasc","trauma"],"All 15 lecture cases first, then aortic/vascular and solid organ trauma"],["Week 2","26 Nov-2 Dec",["gi","abd2","pelvis"],"GI, hepatobiliary, pancreas, acute abdomen & GU, female pelvis & obstetrics"],["Week 3","3-9 Dec",["neuro","spine"],"Neuro emergencies, spine & neck"],["Week 4","10-16 Dec",["chest","peds"],"Chest emergencies and paediatric emergencies"],["Week 5","17-23 Dec",["msk","extra"],"MSK trauma, extra emergencies, then Mock 25 daily + missed queue + signs library"]];
 function curWeek(){var d=Math.floor((new Date()-START)/864e5);return Math.min(5,Math.max(1,Math.floor(d/7)+1));}
-function plan(){var cw=curWeek(),h='<h2>Study plan</h2><div class="mut">5 weeks to 23 December. About 45-60 minutes a day: 1-2 topics + 10-15 questions. Every question is available at any time; weeks are only a suggested order.</div>';
+function plan(){var cw=curWeek(),h='<h2>Study plan</h2><div class="mut">About 45-60 minutes a day: 1-2 topics + 10-15 questions. Every question is available at any time; weeks are only a suggested order. The "aim to finish by" dates spread the weeks you have not done evenly up to your finish-by date for the June/July exam.</div>',und=WEEKS.map(function(w,i){return S.week[i+1]?0:1;}),U=und.reduce(function(a,b){return a+b;},0),k=0;
  WEEKS.forEach(function(w,i){var n=i+1,qs=QS.filter(function(q){return q.wk===n;}),a=qs.filter(function(q){return S.ans[q.id];}).length,cs=w[2].map(chById).filter(function(x){return x;});
-  h+='<div class="card wk'+(S.week[n]?" done":n===cw?" now":"")+'"><div class="row"><b>'+w[0]+'</b><span class="mut sm">'+w[1]+'</span>'+(n===cw?'<span class="pill fy">this week</span>':'')+'</div><div class="sm">'+esc(w[3])+'</div><div class="sm mut">Question set: '+a+'/'+qs.length+' answered (FY + board mix from every chapter)</div><div class="row" style="margin-top:8px">'+cs.map(function(c){return '<button class="btn sm g" onclick="go(\'t:'+c.topics[0].id+'\')">Read: '+esc(c.title)+'</button>';}).join("")+'<button class="btn sm" onclick="startWeek('+n+')">Week '+n+' questions</button><label class="sm"><input type="checkbox" '+(S.week[n]?"checked":"")+' onchange="markWeek('+n+',this.checked)"> done</label></div></div>';});
+  h+='<div class="card wk'+(S.week[n]?" done":n===cw?" now":"")+'"><div class="row"><b>'+w[0]+'</b><span class="mut sm">'+w[1]+'</span>'+(!S.week[n]&&U&&window.EXAMPLAN?'<span class="sm">aim to finish by <b>'+EXAMPLAN.fmt(EXAMPLAN.deadline(++k/U))+'</b></span>':'')+(n===cw?'<span class="pill fy">this week</span>':'')+'</div><div class="sm">'+esc(w[3])+'</div><div class="sm mut">Question set: '+a+'/'+qs.length+' answered (FY + board mix from every chapter)</div><div class="row" style="margin-top:8px">'+cs.map(function(c){return '<button class="btn sm g" onclick="go(\'t:'+c.topics[0].id+'\')">Read: '+esc(c.title)+'</button>';}).join("")+'<button class="btn sm" onclick="startWeek('+n+')">Week '+n+' questions</button><label class="sm"><input type="checkbox" '+(S.week[n]?"checked":"")+' onchange="markWeek('+n+',this.checked)"> done</label></div></div>';});
  return h;}
 window.markWeek=function(n,v){S.week[n]=v?1:0;if(v)addXP(30,"week complete");save();render();};
 window.startWeek=function(n){qf={lv:"all",ch:"all",wk:String(n),mode:"all"};qset=[];go("qb");};
@@ -258,5 +260,6 @@ stamp();save();hdr();
 var h0=(location.hash||"").slice(1);if(h0&&(h0.indexOf("t:")===0?topicById(h0.slice(2)):true))cur=h0||"dash";
 side();render();
 setInterval(hdr,60000);
+if(window.EXAMPLAN)EXAMPLAN.onChange(function(){try{render();hdr();}catch(e){}});
 window.__app={QS:QS,CH:CH,CASES:CASES,go:go};
 })();
