@@ -1,0 +1,277 @@
+# ABR Essentials of Radiology study guide -> Ottawa Prep for Call chapters.
+# Item list mirrors tools/syllabus.py (same wording/order); only the chapter links differ.
+# Run:  python3 tools/syllabus_ottawa.py   -> writes ottawa-syllabus.js
+import os, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from syllabus import SYL
+
+OT = {
+# ---- Abdomen ----
+"Abdominal vascular variants": [],
+"Aortic aneurysm / inflammatory aneurysm": [],
+"Aortic dissection / other dissection (e.g. renal artery)": ["ao_ad", "ao_type"],
+"Aortic rupture": ["ao_comp"],
+"Inferior vena cava filter": [],
+"Pseudoaneurysms": ["ab_ab", "ir_solid", "ir_inj"],
+"Renal artery stenosis": [],
+"Vasculitis": ["cc_anom"],
+"Adrenal haemorrhage": [],
+"Adrenal benign vs malignant neoplasm": [],
+"Appendicitis": ["bw_app"],
+"Blunt/penetrating GI trauma": ["ab_protocol", "ab_caveats"],
+"Bowel-containing hernias": ["bw_sbo"],
+"Bowel ischaemia / pneumatosis": ["bw_isch", "hp_air"],
+"Bowel obstruction": ["bw_sbo", "bw_lbo"],
+"Diverticulitis": ["bw_div"],
+"Epiploic appendagitis": ["bw_fat"],
+"Gallstone ileus": ["bw_sbo"],
+"GI tumour": ["bw_lbo"],
+"GI infection (e.g. C. difficile)": ["bw_col"],
+"Inflammatory bowel disease": ["bw_ibd"],
+"Intussusception": ["pd_intuss"],
+"Malrotation": ["pd_volv"],
+"Shock bowel": [],
+"Volvulus - gastric/colonic/small bowel": ["bw_vol", "pd_volv"],
+"Benign disease mimicking metastases (liver)": [],
+"Benign vs malignant gallbladder disease": ["hp_gb"],
+"Cholangiocarcinoma": [],
+"Cholelithiasis, cholecystitis, choledocholithiasis": ["hp_gb", "hp_cbd"],
+"Cirrhosis / portal hypertension / HCC": ["hp_pvt"],
+"Hepatic abscess": ["hp_abs"],
+"Hepatic metastatic disease": [],
+"Liver trauma - laceration/contusion/rupture": ["ab_liver", "hp_ltr", "ab_lac"],
+"Hepatitis": [],
+"Omental infarct": ["bw_fat"],
+"Peritoneal carcinomatosis": [],
+"Retroperitoneal haemorrhage": ["ab_hemo", "ur_vasc"],
+"Mesenteric haematoma (trauma)": ["ab_hemo"],
+"Pancreatitis (abscess, pseudocyst)": ["hp_panc", "pd_misc"],
+"Pancreatic neoplasm": [],
+"Pancreatic trauma": ["hp_ptr"],
+"Splenic trauma / rupture": ["ab_spleen", "ir_solid"],
+"Bladder trauma": ["ur_rupt"],
+"Hydronephrosis": ["ur_stone", "pd_misc"],
+"Pyelonephritis / emphysematous pyelonephritis / pyelitis": ["ur_inf"],
+"Renal abscess": ["ur_inf"],
+"Renal neoplasm": ["ur_neo", "ur_vasc"],
+"Renal transplant complications": [],
+"Renal trauma": ["ab_renal"],
+"Stone disease": ["ur_stone"],
+# ---- Cardiovascular ----
+"Aortic aneurysm": [],
+"Aortic dissection": ["ao_ad", "ao_type", "ao_lumen", "ao_comp"],
+"Intramural haematoma": ["ao_imh"],
+"Congestive heart failure": ["lu_edema", "cc_chamb"],
+"Pericardial effusion and tamponade": ["cc_peri"],
+"Valvular heart disease": ["cc_mass"],
+"Aortic and thoracic vascular imaging protocols": ["ao_tech", "ao_pit", "pe_tech"],
+"CT, MR and nuclear cardiac imaging protocols": ["cc_intro"],
+"Tubes and lines": ["lt_ref", "lt_ett", "lt_cvc", "lt_sum"],
+# ---- CNS ----
+"Brain herniations": ["hern"],
+"Epidural haematoma": ["extra", "vedh"],
+"Primary brain tumour incl. glioblastoma": [],
+"Headache": ["cvt", "ich"],
+"Hydrocephalus": ["hern", "ivh"],
+"Infarction (arterial, venous)": ["early", "terr", "lvo", "collat", "mevo", "post", "ctp", "cvt"],
+"Infection (abscess, subdural empyema, epidural abscess)": [],
+"Intracranial tumours": ["ivh"],
+"Intraparenchymal haematoma (hypertensive)": ["ich"],
+"Metastases": [],
+"Non-accidental trauma (child abuse)": [],
+"Skull fracture": ["extra", "pneumo", "tb"],
+"Subarachnoid haemorrhage": [],
+"Subdural haematoma": ["extra", "hern"],
+"Toxic / metabolic": [],
+"Disc herniation": ["sp_nontr"],
+"Spinal cord compression (acute)": ["sp_nontr"],
+"Spinal cord trauma (contusion, haemorrhage, epidural haematoma)": ["sp_mr", "sp_bcvi"],
+"CT physics - window/level, artefacts": ["pe_tech", "ao_pit"],
+"MR sequencing (stroke etc.)": ["modality", "sp_mr"],
+"Protocol: when to add contrast to CT / use unenhanced CT": ["modality", "ao_tech", "fb"],
+"Protocol: when to add contrast to MRI / pick MRI over CT": ["modality", "sp_nontr"],
+"Clinical presentation: abdominal pain": ["bw_app", "bw_sbo", "hp_appr", "ur_appr"],
+"Clinical presentation: back pain": ["sp_nontr"],
+"Clinical presentation: chest pain": ["ao_ad", "pe_bg", "cc_intro"],
+"Clinical presentation: GI bleeding": ["ir_gi"],
+"Clinical presentation: headache": ["cvt", "ich"],
+"Clinical presentation: haematuria": ["ur_stone", "ur_neo", "ab_renal"],
+"Clinical presentation: haemoptysis": ["lu_bat", "lu_cav"],
+"Clinical presentation: trauma": ["ab_protocol", "extra", "dai", "sp_mr", "lu_trauma"],
+# ---- Gyn / GU ----
+"Benign vs malignant ovarian masses/cysts": ["pv_hoc"],
+"Ectopic pregnancy": ["pv_ectopic"],
+"Hydrosalpinx": ["pv_tube"],
+"Ovarian torsion": ["pv_ovtor", "pd_torsion"],
+"PID / tubo-ovarian abscess": ["pv_tube"],
+"Placental abnormalities": [],
+"Retained products of conception": [],
+"Uterine neoplasm": [],
+"Benign vs malignant testicular lesions": [],
+"Orchitis / epididymitis": ["pv_epi"],
+"Testicular trauma": ["pv_mtrauma"],
+# ---- Head & Neck ----
+"Airway compromise": ["epi", "ludwig", "angio", "fb"],
+"Facial fractures": ["mand", "orbit", "zmc", "lefort"],
+"Infections (abscess, cellulitis, epiglottitis)": ["rpa", "odonto", "ludwig", "epi", "pta", "lemierre"],
+"Intraorbital masses": [],
+"Lymphadenopathy": ["rpa"],
+"Orbital infections": [],
+"Sinusitis (acute, chronic, complications)": [],
+"Soft tissue injuries (haemorrhage, globe injuries)": ["orbit"],
+"CT protocols for face and neck trauma": ["approach", "lefort"],
+"Vascular compromise / vascular injuries": ["carotid", "sp_bcvi", "lemierre"],
+# ---- Multi-system ----
+"Atherosclerosis": ["ao_pau", "ir_ali", "carotid", "cc_mi"],
+"Connective tissue disease": ["ao_ad"],
+"Diabetes": ["ur_inf", "mk_nf"],
+"HIV/AIDS": ["lu_atyp"],
+"Iatrogenic complications": ["lt_sum", "cm_def", "cm_sev", "ir_inj"],
+"Infection": ["lu_air", "mk_sept", "rpa"],
+"Chemotherapy / radiation complications": [],
+"Smoking": [],
+"Substance abuse": [],
+"Tuberculosis": ["lu_cav"],
+# ---- MSK ----
+"Compartment syndrome": [],
+"Insufficiency fractures": ["sk_stress"],
+"Patterns of sports injuries": ["sk_knee", "sk_shoulder"],
+"Discitis": ["sp_nontr"],
+"Diabetic foot - neuropathy vs infection": ["mk_osteo"],
+"Necrotising fasciitis": ["mk_nf", "pv_fourn"],
+"Osteomyelitis - acute, chronic": ["mk_osteo"],
+"MSK tuberculosis": [],
+"MSK neoplasms: benign vs malignant, primary vs metastatic": [],
+"Indications for CT, MRI, PET in MSK tumours": [],
+"CT/MRI protocols for extremity/pelvic and spine injury": ["sp_mr", "sk_pelvis"],
+"Arthritis": ["mk_gout", "mk_as", "mk_sept"],
+"Avascular necrosis": [],
+"Collagen vascular diseases": [],
+"Developmental / anatomic variants": [],
+"Arthroplasty complications & hardware failure": ["mk_arth", "mk_hw"],
+"Low back pain - indications and protocols": ["sp_nontr"],
+"Osteoporosis": ["sk_stress"],
+"Spondylolisthesis - classification, grading": [],
+"C-spine fractures: C1 burst, compression, facet, occipital condyle, odontoid": ["sp_occ", "sp_c1", "sp_c2", "sp_flex"],
+"C-spine imaging rules: Canadian, NEXUS": [],
+"C-spine: indications for CT, MRI, CTA; flexion vs extension": ["sp_ext", "sp_flex", "sp_bcvi"],
+"Ankle fracture types": ["sk_ankle"],
+"Knee: ACL/meniscus MRI, patella, tibial plateau": ["sk_knee"],
+"Foot: Lisfranc": [],
+"Hip fractures, positioning, AVN risk, trochanteric avulsions": ["sk_pelvis"],
+"Calcaneal, Maisonneuve, talar fractures": ["sk_ankle", "sk_stress"],
+"Pelvis: columns, dislocation, ring patterns, sacrum/SI": ["sk_pelvis", "ir_pelv"],
+"Thoracolumbar: burst, Chance, facet, acute vs chronic": ["sp_tl"],
+"Sternoclavicular dislocation": ["sk_shoulder2"],
+"Elbow: protocols, paediatric patterns, Galeazzi/Monteggia, radial head, supracondylar": ["sk_elbow"],
+"Shoulder: dislocations, fractures, protocols": ["sk_shoulder", "sk_shoulder2"],
+"Wrist: scaphoid": ["sk_wrist"],
+# ---- Paediatrics ----
+"Appendicitis - US, CT": ["pd_app"],
+"Bowel obstruction": ["pd_obst", "pd_volv"],
+"Hypoperfusion complex": [],
+"Malrotation": ["pd_volv"],
+"Pregnancy (adolescent)": ["pd_misc"],
+"Wilms, Ewing, neuroblastoma": [],
+"Testicular torsion / epididymitis": ["pd_torsion", "pv_torsion"],
+"Epiglottitis & croup": ["epi"],
+"Foreign body aspiration": ["pd_fb", "fb"],
+"Retropharyngeal abscess": ["rpa"],
+"Hypoxic-ischaemic injury": [],
+"Raised ICP - hydrocephalus": [],
+"Mastoiditis / meningitis": [],
+"Pneumomediastinum / pneumothorax": [],
+"Round pneumonia": [],
+"Thymus": [],
+"Child abuse: CNS, skeletal, soft tissue": [],
+"Congenital disorders": [],
+"Developmental dysplasia of hip": [],
+"Informed consent, sedation, ALARA": ["pd_mod"],
+"VACTERL association": [],
+"Discitis / osteomyelitis / septic joint": ["mk_sept", "mk_osteo"],
+"Elbow fracture/dislocation": ["sk_elbow"],
+"Salter-Harris injury": [],
+"Slipped capital femoral epiphysis": [],
+# ---- Spine ----
+"Cervical spine fractures/dislocations": ["sp_c1", "sp_c2", "sp_flex", "sp_ext", "sp_aod"],
+"Chiari malformations, spina bifida": [],
+"Discitis / osteomyelitis": ["sp_nontr"],
+"Primary and metastatic neoplasms": ["sp_nontr"],
+"CT/MRI protocols for spine trauma": ["sp_mr", "sp_sum"],
+"Thoracic and lumbar fractures/dislocations": ["sp_tl"],
+# ---- Thorax ----
+"Bronchiectasis": [],
+"Airway foreign body": ["fb", "pd_fb"],
+"Small airway disease": ["lu_atyp"],
+"Tracheal pathology": [],
+"Normal variants: airways, aorta": ["ao_tech", "ao_atai"],
+"Chest trauma: aorta": ["ao_atai"],
+"Chest trauma: heart": [],
+"Chest trauma: lungs": ["lu_trauma"],
+"Chest trauma: skeleton (flail chest, spine)": ["sp_tl"],
+"ICU film: catheters, tubes, monitors": ["lt_ett", "lt_chest", "lt_enteric", "lt_cvc", "lt_card", "lt_swan", "lt_iabp"],
+"Interstitial lung disease (IIP, pneumoconiosis, sarcoid, HRCT patterns, smoking-related)": ["lu_ild"],
+"Lobar atelectasis": ["lu_atel"],
+"Lung mass & pulmonary nodules (benign, malignant, management)": [],
+"Mediastinum: infection, masses, pneumomediastinum": ["mimic", "spaces"],
+"Pulmonary AVM / shunts": [],
+"Pulmonary embolism": ["pe_bg", "pe_signs", "pe_rv", "pe_mimic"],
+"Pulmonary oedema": ["lu_edema"],
+"Empyema": [],
+"Haemothorax": [],
+"Pneumothorax": ["lt_chest"],
+"Pleural effusion": ["lu_tech"],
+"Pleural tumours": [],
+"Lung abscess": ["lu_cav"],
+"Pneumonia": ["lu_air", "lu_atyp"],
+"Tuberculosis": ["lu_cav"],
+"Thoracic CT / PE / ILD protocols": ["pe_tech", "lu_tech"],
+# ---- Nuclear ----
+"Bone scans": [],
+"Renal scans": [],
+"PET scans": [],
+"Ventilation-perfusion scans": ["pe_mod", "pe_preg"],
+"Hepatobiliary scans": [],
+"Bleeding scans": [],
+"Brain death": [],
+"Thyroid": [],
+"Cardiac": [],
+"White cell scans": [],
+"Sentinel nodes": [],
+"Patient prep, radiopharmaceuticals, protocols": [],
+"Radiation exposure: patients, public, staff; QA": [],
+}
+
+def build():
+    out = []
+    for sid, title, col, items in SYL:
+        its = []
+        for i, x in enumerate(items):
+            t = x.split('|')[0]
+            # section-specific overrides where the same wording appears twice
+            key = t
+            if sid == "cv" and t == "Aortic aneurysm": key = "Aortic aneurysm"
+            if sid == "peds" and t == "Bowel obstruction": tp = ["pd_obst", "pd_volv"]
+            elif sid == "peds" and t == "Malrotation": tp = ["pd_volv"]
+            elif sid == "abd" and t == "Bowel obstruction": tp = ["bw_sbo", "bw_lbo"]
+            elif sid == "thx" and t == "Tuberculosis": tp = ["lu_cav"]
+            elif sid == "multi" and t == "Tuberculosis": tp = ["lu_cav"]
+            elif sid == "abd" and t == "Intussusception": tp = ["pd_intuss"]
+            elif sid == "peds" and t == "Intussusception": tp = ["pd_intuss"]
+            else:
+                if sid == "breast": OT.setdefault(key, [])  # breast: nothing in the lecture set
+                if key not in OT: raise SystemExit("unmapped: %s / %s" % (sid, t))
+                tp = OT[key]
+            its.append({"id": "%s%d" % (sid, i), "t": t, "tp": tp})
+        out.append({"id": sid, "title": title, "color": col, "items": its})
+    return out
+
+if __name__ == "__main__":
+    data = build()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    js = ("/* Ottawa Prep for Call — ABR Essentials of Radiology syllabus map (tools/syllabus_ottawa.py). */\n"
+          "window.OT_SYLLABUS=" + json.dumps(data, ensure_ascii=False) + ";\n"
+          "window.__ok=(window.__ok||[]).concat('ottawa-syllabus.js');\n")
+    open(os.path.join(root, "ottawa-syllabus.js"), "w").write(js)
+    n = sum(len(s["items"]) for s in data); c = sum(1 for s in data for i in s["items"] if i["tp"])
+    print("sections", len(data), "items", n, "covered", c, "not covered", n - c)

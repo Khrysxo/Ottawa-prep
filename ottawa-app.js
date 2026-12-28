@@ -28,7 +28,7 @@ function scrollTop(){try{window.scrollTo(0,0);}catch(e){}}
 var MEM={};var LQS={};
 function load(){var s=null;try{s=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){s=MEM[KEY]||null;}
  s=s||{};s.xp=s.xp||0;s.read=s.read||{};s.ans=s.ans||{};s.cards=s.cards||{};s.cardN=s.cardN||0;s.drill=s.drill||{ok:0,n:0};s.plan=s.plan||{};
- s.ach=s.ach||{};s.lq=s.lq||{};s.days=s.days||{};s.run=s.run||0;s.best=s.best||0;s.chk=s.chk||{};s.suite=s.suite||null;s.mode=s.mode||"focus";return s;}
+ s.ach=s.ach||{};s.lq=s.lq||{};s.days=s.days||{};s.run=s.run||0;s.best=s.best||0;s.chk=s.chk||{};s.suite=s.suite||null;s.mode=s.mode||"focus";s.syl=s.syl||{};s.sylo=s.sylo||{};s.pace=s.pace||0;s.qpd=s.qpd||40;s.ext=s.ext||3;s.target=s.target||"";return s;}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ST));}catch(e){MEM[KEY]=ST;}}
 var ST=load();
 var SUITE=null;
@@ -47,8 +47,23 @@ function checkAch(){
  if(ST.best>=5)unlock("s5");if(ST.best>=15)unlock("s15");if(ST.drill.ok>=20)unlock("drill20");if(ST.cardN>=50)unlock("cards50");
  var s=streak();if(s>=3)unlock("streak3");if(s>=7)unlock("streak7");}
 var tT=null;function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tT);tT=setTimeout(function(){t.classList.remove("on");},2200);}
-function daysLeft(){return Math.max(0,Math.ceil((EXAM-new Date())/864e5));}
-function hdr(){var L=level(ST.xp);$("#cd").innerHTML="<b>"+daysLeft()+"</b> days to exam";$("#xp").innerHTML="<b>"+ST.xp+"</b> XP · "+L.name;$("#stk").innerHTML="🔥 <b>"+streak()+"</b>";}
+var SYL=window.OT_SYLLABUS||[];
+function suiteObjOf(tid){var sid=suiteOfTopic(tid);return SUITES.filter(function(x){return x.id===sid;})[0]||null;}
+function isRead(tid){var sid=suiteOfTopic(tid);return !!(sid&&ST.read[sid+":"+tid]);}
+function allTopics(){var a=[];SUITES.forEach(function(x){x.topics.forEach(function(t){a.push(x.id+":"+t.id);});});return a;}
+function activeDays(){var n=0;for(var k in ST.days){if(ST.days[k]>0)n++;}return n;}
+function nRead(){return allTopics().filter(function(k){return ST.read[k];}).length;}
+function pace(){if(ST.pace>0)return ST.pace;var ad=activeDays(),r=nRead();return (ad>=3&&r>0)?Math.max(0.5,Math.round(r/ad*10)/10):2;}
+function itFrac(it){if(ST.syl[it.id])return 1;if(!it.tp.length)return 0;var r=0;it.tp.forEach(function(t){if(isRead(t))r++;});return r/it.tp.length;}
+function sylAll(){var a=[];SYL.forEach(function(x){x.items.forEach(function(i){a.push(i);});});return a;}
+function sylStats(list){var t=list.length,d=0,c=0,p=0,need={},ext=0;list.forEach(function(i){var f=itFrac(i);if(f>=1)d++;else{if(f>0)p++;if(!i.tp.length)ext++;else i.tp.forEach(function(x){if(!isRead(x))need[x]=1;});}if(i.tp.length)c++;});
+ var nc=Object.keys(need).length,dIn=nc/pace(),dEx=ext/(ST.ext||3);return {t:t,d:d,c:c,p:p,left:t-d,need:nc,ext:ext,days:Math.ceil(dIn+dEx),dIn:Math.ceil(dIn),dEx:Math.ceil(dEx)};}
+function setEst(x,p){var r=p.topics.filter(function(id){return !ST.read[x.id+":"+id];}).length,q=x.questions.filter(function(qq){return String(qq.w)===String(p.w)&&!ST.ans[qq.id];}).length;return {r:r,q:q,days:(r/pace())+(q/(ST.qpd||40))};}
+function suiteEst(x){var d=0;x.plan.forEach(function(p){d+=setEst(x,p).days;});return Math.ceil(d);}
+function toTarget(){if(!ST.target)return null;var t=new Date(ST.target+"T23:59:00");return Math.max(0,Math.ceil((t-new Date())/864e5));}
+function daysLeft(){return SYL.length?sylStats(sylAll()).days:0;}
+function dleft(n){return n<=0?"done":(n===1?"~1 day":"~"+n+" days");}
+function hdr(){var L=level(ST.xp);$("#cd").innerHTML="<b>"+daysLeft()+"</b> days to finish";$("#xp").innerHTML="<b>"+ST.xp+"</b> XP · "+L.name;$("#stk").innerHTML="🔥 <b>"+streak()+"</b>";}
 
 /* ---------- navigation ---------- */
 var VIEW={p:"home"};
@@ -58,7 +73,7 @@ function navBtn(p,arg,label,icon,extra){var on=(VIEW.p===p&&(arg===undefined||VI
  return '<button class="nav'+on+'" data-go="'+p+'"'+(arg!==undefined?' data-arg="'+esc(arg)+'"':"")+'>'+(icon||"")+'<span>'+label+'</span>'+(extra||"")+'</button>';}
 function side(){var s=SUITE,h='<div class="suitebox"><div class="k">Section suite</div><div class="t">'+esc(s.title)+'</div><div class="small muted">'+esc(s.source)+'</div>';
  if(SUITES.length>1){h+='<select id="suitesel">'+SUITES.map(function(x){return '<option value="'+x.id+'"'+(x.id===s.id?" selected":"")+'>'+esc(x.title)+'</option>';}).join("")+'</select>';}
- h+='</div><div class="sgrp">Overview</div>'+navBtn("home",undefined,"Dashboard",ic("home"))+navBtn("plan",undefined,"Weekly study plan",ic("cal"))+'<div class="sgrp">Chapters</div>';
+ h+='</div><div class="sgrp">Overview</div>'+navBtn("home",undefined,"Dashboard",ic("home"))+navBtn("syl",undefined,"Syllabus tracker",ic("list"))+navBtn("plan",undefined,"Study sets",ic("cal"))+'<div class="sgrp">Chapters</div>';
  s.topics.forEach(function(t){h+=navBtn("topic",t.id,esc(t.title.replace(/ — .*/,"")),'<span class="num">'+t.n+'</span>',ST.read[s.id+":"+t.id]?'<span class="tick">✓</span>':"");});
  h+='<div class="sgrp">Practice</div>'+navBtn("quiz",undefined,"Question bank ("+s.questions.length+")",ic("quiz"))+navBtn("drill",undefined,"Image drill — spot it",ic("eye"))+navBtn("cards",undefined,"Flashcards",ic("cards"));
  h+='<div class="sgrp">Reference</div>'+navBtn("compare",undefined,"Compare & DDx",ic("cmp"))+navBtn("flags",undefined,"Red flags & don't forget",ic("flag"))+navBtn("quick",undefined,"Quick numbers",ic("hash"))+navBtn("atlas",undefined,"Image atlas",ic("img"))+navBtn("guide",undefined,"Exam guide & settings",ic("book"));
@@ -104,28 +119,29 @@ function pHome(){var s=SUITE,L=level(ST.xp),tot=s.topics.length,rd=s.topics.filt
  var wk=curWeek(),plan=s.plan.filter(function(p){return p.w===wk;})[0]||s.plan[0];
  var nextT=s.topics.filter(function(t){return !ST.read[s.id+":"+t.id];})[0];
  var dx=ST.days[today()]||0,lvlp=L.next?Math.round((ST.xp-L.min)/(L.next[0]-L.min)*100):100;
- var h='<div class="hero"><div class="ring" style="--p:'+ready+'"><div><b>'+ready+'%</b><span>exam ready</span></div></div><div><div class="small muted">OTTAWA PREP FOR CALL · '+esc(s.title.toUpperCase())+'</div><div class="h1">'+daysLeft()+' days to the Prep for Call exam</div><div class="muted">23 December 2026 · You are in <b>Week '+wk+'</b>: '+esc(plan.title)+'</div>';
- h+='<div class="row" style="margin-top:12px">'+(nextT?'<button class="btn p" data-go="topic" data-arg="'+nextT.id+'">▶ Continue: '+esc(nextT.title.replace(/ — .*/,""))+'</button>':'<button class="btn p" data-q="mock">▶ Take a 40-question mock</button>')+'<button class="btn c" data-wq="'+wk+'|ALL">Week '+wk+' quiz (40)</button><button class="btn" data-go="drill">👁 Image drill</button>'+(SUITES.length>1?'<button class="btn" data-q="mockall">All-suites mock (60)</button>':"")+'</div></div></div>';
+ var ss=sylStats(sylAll()),sp=ss.t?Math.round(ss.d/ss.t*100):0,se=setEst(s,plan),tt=toTarget();
+ var h='<div class="hero"><div class="ring" style="--p:'+sp+'"><div><b>'+sp+'%</b><span>syllabus done</span></div></div><div><div class="small muted">OTTAWA PREP FOR CALL · ABR ESSENTIALS SYLLABUS</div><div class="h1">'+ss.days+' days left to finish the syllabus</div><div class="muted">'+ss.d+'/'+ss.t+' items done · <b>'+ss.c+'</b> covered in this app · <b>'+(ss.t-ss.c)+'</b> not covered (study elsewhere) · pace '+pace()+' chapters/day'+(ST.pace>0?'':' (auto)')+'</div><div class="small" style="margin-top:6px">'+esc(s.title)+': <b>'+dleft(suiteEst(s))+'</b> left · next set: <b>Set '+wk+'</b> '+esc(plan.title)+' — '+dleft(Math.ceil(se.days))+(tt!==null?' · target date in <b>'+tt+'</b> days':'')+'</div>';
+ h+='<div class="row" style="margin-top:12px">'+(nextT?'<button class="btn p" data-go="topic" data-arg="'+nextT.id+'">▶ Continue: '+esc(nextT.title.replace(/ — .*/,""))+'</button>':'<button class="btn p" data-q="mock">▶ Take a 40-question mock</button>')+'<button class="btn c" data-wq="'+wk+'|ALL">Set '+wk+' quiz (40)</button><button class="btn c" data-go="syl">📋 Syllabus tracker</button><button class="btn" data-go="drill">👁 Image drill</button>'+(SUITES.length>1?'<button class="btn" data-q="mockall">All-suites mock (60)</button>':"")+'</div></div></div>';
  if(SUITES.length>1){h+='<h3 style="margin:4px 0 10px">Section suites</h3><div class="grid g3" style="margin-bottom:16px">'+SUITES.map(function(x){var r=x.topics.filter(function(t){return ST.read[x.id+":"+t.id];}).length,a=x.questions.filter(function(q){return ST.ans[q.id];}).length,on=x.id===s.id;
-  return '<div class="card tcard" data-suite-open="'+x.id+'" style="margin:0;'+(on?"border-color:var(--acc)":"")+'"><div class="n">'+(on?'<span class="pill red">OPEN</span> ':'')+x.topics.length+' chapters · '+x.questions.length+' questions</div><div class="tt">'+esc(x.title)+'</div><div class="small muted">'+esc(x.source)+'</div><div class="bar" style="margin-top:8px"><i style="width:'+Math.round((r/x.topics.length*50)+(a/x.questions.length*50))+'%"></i></div><div class="small muted" style="margin-top:4px">'+r+'/'+x.topics.length+' learned · '+a+'/'+x.questions.length+' answered</div></div>';}).join("")+'</div>';}
+  return '<div class="card tcard" data-suite-open="'+x.id+'" style="margin:0;'+(on?"border-color:var(--acc)":"")+'"><div class="n">'+(on?'<span class="pill red">OPEN</span> ':'')+x.topics.length+' chapters · '+x.questions.length+' questions</div><div class="tt">'+esc(x.title)+'</div><div class="small muted">'+esc(x.source)+'</div><div class="bar" style="margin-top:8px"><i style="width:'+Math.round((r/x.topics.length*50)+(a/x.questions.length*50))+'%"></i></div><div class="small muted" style="margin-top:4px">'+r+'/'+x.topics.length+' learned · '+a+'/'+x.questions.length+' answered · <b style="color:var(--txt,#e6edf3)">'+dleft(suiteEst(x))+'</b></div></div>';}).join("")+'</div>';}
  h+='<div class="grid g4" style="margin-bottom:16px"><div class="stat"><div class="v">'+rd+'/'+tot+'</div><div class="l">Chapters learned</div></div><div class="stat"><div class="v">'+att+'/'+qs.length+'</div><div class="l">Questions attempted</div></div><div class="stat"><div class="v">'+(att?Math.round(cor/att*100):0)+'%</div><div class="l">Latest-attempt accuracy</div></div><div class="stat"><div class="v">'+ST.xp+'</div><div class="l">'+L.name+(L.next?' · '+(L.next[0]-ST.xp)+' XP to '+L.next[1]:"")+'</div><div class="bar" style="margin-top:6px"><i style="width:'+lvlp+'%"></i></div></div></div>';
  h+='<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Today\'s goal</h3><span class="muted small">'+dx+' / 60 XP</span></div><div class="bar" style="margin-top:8px"><i style="width:'+Math.min(100,dx/60*100)+'%"></i></div><div class="small muted" style="margin-top:6px">Small daily wins: one chapter (+20) and one 10-question set (~+100) clears it. Streak: 🔥 '+streak()+' day(s).</div></div>';
- h+='<h3 style="margin:20px 0 10px">Chapters</h3><div class="grid g3">'+s.topics.map(function(t){var r=ST.read[s.id+":"+t.id];return '<div class="card tcard" data-go="topic" data-arg="'+t.id+'" style="margin:0"><div class="n">Chapter '+t.n+' · Week '+t.w+' · Slides '+t.slides+(r?' · <span style="color:var(--green)">✓ learned</span>':"")+'</div><div class="tt">'+esc(t.title)+'</div><div class="small muted">'+esc(t.sub)+'</div></div>';}).join("")+'</div>';
+ h+='<h3 style="margin:20px 0 10px">Chapters</h3><div class="grid g3">'+s.topics.map(function(t){var r=ST.read[s.id+":"+t.id];return '<div class="card tcard" data-go="topic" data-arg="'+t.id+'" style="margin:0"><div class="n">Chapter '+t.n+' · Set '+t.w+' · Slides '+t.slides+(r?' · <span style="color:var(--green)">✓ learned</span>':"")+'</div><div class="tt">'+esc(t.title)+'</div><div class="small muted">'+esc(t.sub)+'</div></div>';}).join("")+'</div>';
  h+='<h3 style="margin:22px 0 10px">Achievements</h3><div class="grid g3">'+ACH.map(function(a){return '<div class="ach'+(ST.ach[a[0]]?" on":"")+'"><div class="ai">'+a[1]+'</div><div><b>'+a[2]+'</b><div class="small muted">'+a[3]+'</div></div></div>';}).join("")+'</div>';
  return h;}
-function curWeek(){var d=new Date(),w=1;SUITE.plan.forEach(function(p){var f=new Date(p.from+"T00:00:00");if(d>=f)w=p.w;});return w;}
-function pPlan(){var s=SUITE,cw=curWeek();var h='<div class="h1">Weekly study plan</div><p class="lead">Five weeks to 23 December. Each week = a few chapters + a 40-question set (20 first-year + 20 board-level). All questions stay open at any time.</p>';
- s.plan.forEach(function(p){var done=ST.plan[s.id+":"+p.w];h+='<div class="card" style="'+(p.w===cw?"border-color:var(--acc)":"")+'"><div class="row" style="justify-content:space-between"><div><span class="pill wk">WEEK '+p.w+'</span> '+(p.w===cw?'<span class="pill red">THIS WEEK</span> ':"")+'<b style="font-size:17px">'+esc(p.title)+'</b><div class="small muted">'+p.from+' → '+p.to+'</div></div><button class="btn s'+(done?" g":"")+'" data-plan="'+p.w+'">'+(done?"✓ Completed":"Mark week complete")+'</button></div><p style="margin:10px 0">'+esc(p.goal)+'</p>';
+function curWeek(){var s=SUITE;for(var i=0;i<s.plan.length;i++){var p=s.plan[i];if(ST.plan[s.id+":"+p.w])continue;if(setEst(s,p).days>0)return p.w;}return s.plan.length?s.plan[s.plan.length-1].w:1;}
+function pPlan(){var s=SUITE,cw=curWeek();var h='<div class="h1">Study sets</div><p class="lead">Each set = a few chapters + a 40-question set (20 first-year + 20 board-level). Estimates use your pace: <b>'+pace()+'</b> chapters and <b>'+(ST.qpd||40)+'</b> questions per study day (change on the Syllabus tracker). <b>'+esc(s.title)+'</b>: '+dleft(suiteEst(s))+' left.</p>';
+ s.plan.forEach(function(p){var done=ST.plan[s.id+":"+p.w];h+='<div class="card" style="'+(p.w===cw?"border-color:var(--acc)":"")+'"><div class="row" style="justify-content:space-between"><div><span class="pill wk">SET '+p.w+'</span> '+(p.w===cw?'<span class="pill red">UP NEXT</span> ':"")+'<b style="font-size:17px">'+esc(p.title)+'</b><div class="small muted">'+(function(){var e=setEst(s,p),d=Math.ceil(e.days);return (d?'Est. <b>'+dleft(d)+'</b> to complete':'<span style="color:var(--green)">Complete</span>')+' · '+e.r+' chapter(s) and '+e.q+' question(s) left';})()+'</div></div><button class="btn s'+(done?" g":"")+'" data-plan="'+p.w+'">'+(done?"✓ Completed":"Mark set complete")+'</button></div><p style="margin:10px 0">'+esc(p.goal)+'</p>';
   if(p.topics.length){h+='<div class="row" style="margin-bottom:10px">'+p.topics.map(function(id){var t=topic(id);return '<button class="btn s" data-go="topic" data-arg="'+id+'">'+(ST.read[s.id+":"+id]?"✓ ":"")+t.n+'. '+esc(t.title.replace(/ — .*/,""))+'</button>';}).join("")+'</div>';}
   else{h+='<div class="row" style="margin-bottom:10px"><button class="btn s" data-go="drill">Image drill</button><button class="btn s" data-q="mock">40-Q mixed mock</button><button class="btn s" data-q="missed">Redo missed questions</button><button class="btn s" data-go="flags">Red flags review</button></div>';}
-  h+='<div class="row"><button class="btn c s" data-wq="'+p.w+'|FY">Week '+p.w+' · First-year (20)</button><button class="btn c s" data-wq="'+p.w+'|BD">Week '+p.w+' · Board (20)</button><button class="btn p s" data-wq="'+p.w+'|ALL">Week '+p.w+' · All 40</button></div></div>';});
+  h+='<div class="row"><button class="btn c s" data-wq="'+p.w+'|FY">Set '+p.w+' · First-year (20)</button><button class="btn c s" data-wq="'+p.w+'|BD">Set '+p.w+' · Board (20)</button><button class="btn p s" data-wq="'+p.w+'|ALL">Set '+p.w+' · All 40</button></div></div>';});
  return h;}
 function topic(id){var r=SUITE.topics.filter(function(t){return t.id===id;})[0];if(r)return r;for(var i=0;i<SUITES.length;i++){r=SUITES[i].topics.filter(function(t){return t.id===id;})[0];if(r)return r;}return undefined;}
 function suiteOfTopic(id){for(var i=0;i<SUITES.length;i++){if(SUITES[i].topics.some(function(t){return t.id===id;}))return SUITES[i].id;}return null;}
 var FOC={i:0,seen:{}};
 function pTopic(id){var t=topic(id);if(!t)return pHome();var s=SUITE;
  var nq=s.questions.filter(function(q){return q.t===id;}).length;
- var h='<div class="thead"><div class="tnum">'+t.n+'</div><div><div class="small muted">Chapter '+t.n+' of '+s.topics.length+' · Week '+t.w+' · Lecture slides '+t.slides+'</div><div class="h1">'+esc(t.title)+'</div><div class="muted">'+esc(t.sub)+'</div></div></div>';
+ var h='<div class="thead"><div class="tnum">'+t.n+'</div><div><div class="small muted">Chapter '+t.n+' of '+s.topics.length+' · Set '+t.w+' · Lecture slides '+t.slides+'</div><div class="h1">'+esc(t.title)+'</div><div class="muted">'+esc(t.sub)+'</div></div></div>';
  h+='<div class="toolbar"><span class="seg"><button data-mode="focus" class="'+(ST.mode==="focus"?"on":"")+'">One card at a time</button><button data-mode="all" class="'+(ST.mode==="all"?"on":"")+'">Show all</button></span><button class="btn s" id="selft">🙈 Self-test: hide captions</button><button class="btn s c" data-tq="'+id+'">Quiz this chapter ('+nq+')</button>'+(ST.read[s.id+":"+id]?'<span class="pill fy">✓ Learned</span>':'<button class="btn s g" data-learn="'+id+'">Mark learned +20 XP</button>')+'</div>';
  var blocks=t.blocks.map(function(b,i){return '<div class="blk" data-i="'+i+'">'+block(b,t,i)+'</div>';});
  blocks.push('<div class="blk" data-i="'+t.blocks.length+'"><div class="card"><h3>🌐 More images & reading online</h3><p class="small muted" style="margin-top:0">Lecture figures are embedded above. For more cases of this condition open:</p><div class="links">'+t.links.map(function(l){return '<a href="'+l[1]+'" target="_blank" rel="noopener">↗ '+esc(l[0])+'</a>';}).join("")+'</div></div><div class="row"><button class="btn c" data-tq="'+id+'">Quiz this chapter ('+nq+')</button>'+(ST.read[s.id+":"+id]?"":'<button class="btn g" data-learn="'+id+'">Mark learned +20 XP</button>')+nextBtn(t)+'</div></div>');
@@ -151,7 +167,7 @@ function sel(name,opts,cur){return '<div><label>'+name[1]+'</label><select data-
 function pQuizSetup(){var s=SUITE;var nfy=s.questions.filter(function(q){return q.lv==="FY";}).length;var h='<div class="h1">Question bank — '+esc(s.title)+'</div><p class="lead">'+s.questions.length+' questions in '+s.plan.length+' weekly sets — '+nfy+' first-year (FY) and '+(s.questions.length-nfy)+' board-level (BD). Options are reshuffled every time. Open any set, any time. Switch suite in the sidebar for the other lectures.</p>';
  h+='<div class="wkq" style="margin-bottom:16px">'+s.plan.map(function(p){var qs=s.questions.filter(function(q){return q.w===p.w;}),a=qs.filter(function(q){return ST.ans[q.id];}).length,c=qs.filter(function(q){return ST.ans[q.id]&&ST.ans[q.id].last;}).length;
   return '<div class="card"><div class="small muted">WEEK '+p.w+'</div><b>'+esc(p.title)+'</b><div class="bar" style="margin:8px 0"><i style="width:'+(a/qs.length*100)+'%"></i></div><div class="small muted">'+a+'/'+qs.length+' done · '+c+' correct</div><div class="row" style="margin-top:8px"><button class="btn s" data-wq="'+p.w+'|FY">FY</button><button class="btn s" data-wq="'+p.w+'|BD">Board</button><button class="btn s p" data-wq="'+p.w+'|ALL">All</button></div></div>';}).join("")+'</div>';
- h+='<div class="card"><h3>Build your own set</h3><div class="form">'+sel(["w","Week"],[["ALL","All weeks"]].concat(s.plan.map(function(p){return [p.w,"Week "+p.w];})),QF.w)+sel(["lv","Level"],[["ALL","Both levels"],["FY","First-year (beginner)"],["BD","Board-level (advanced)"]],QF.lv)
+ h+='<div class="card"><h3>Build your own set</h3><div class="form">'+sel(["w","Set"],[["ALL","All sets"]].concat(s.plan.map(function(p){return [p.w,"Set "+p.w];})),QF.w)+sel(["lv","Level"],[["ALL","Both levels"],["FY","First-year (beginner)"],["BD","Board-level (advanced)"]],QF.lv)
   +sel(["t","Chapter"],[["ALL","All chapters"]].concat(s.topics.map(function(t){return [t.id,t.n+". "+t.title.replace(/ — .*/,"")];})),QF.t)+sel(["src","Source"],[["ALL","All questions"],["NEW","Unseen only"],["MISSED","Missed last time"],["IMG","Image-based only"]],QF.src)
   +sel(["n","Number"],[["10","10"],["20","20"],["40","40"],["999","All matching"]],QF.n)+sel(["mode","Mode"],[["practice","Practice — feedback each question"],["exam","Exam — timed, feedback at end"]],QF.mode)+'</div><div class="row" style="margin-top:14px"><button class="btn p" id="qgo">Start</button><span class="small muted" id="qcount"></span></div></div>';
  h+='<div class="row"><button class="btn" data-q="mock">40-question mixed mock (timed)</button><button class="btn" data-q="missed">Redo everything I missed</button><button class="btn" data-q="img">Image questions only</button>'+(SUITES.length>1?'<button class="btn p" data-q="mockall">All-suites mock (60, timed)</button>':"")+'</div>';
@@ -234,15 +250,26 @@ function pGuide(){var h='<div class="h1">Exam guide & settings</div><p class="le
  return h;}
 
 /* ---------- render & events ---------- */
+function pSyl(){var all=sylAll(),st=sylStats(all),tt=toTarget(),pc=pace();
+ var h='<div class="h1">Syllabus tracker</div><p class="lead">ABR Essentials of Radiology study guide · '+SYL.length+' sections · '+st.t+' items. An item is done when every linked chapter is marked learned — or tick it yourself (for items not in this app, tick once you have studied them elsewhere).</p>';
+ h+='<div class="hero"><div class="ring" style="--p:'+(st.t?Math.round(st.d/st.t*100):0)+'"><div><b>'+(st.t?Math.round(st.d/st.t*100):0)+'%</b><span>done</span></div></div><div><div class="h1">'+st.days+' days left</div><div class="muted">to finish the whole syllabus: ~'+st.dIn+' day(s) for the '+st.need+' chapter(s) still to learn here + ~'+st.dEx+' day(s) for '+st.ext+' item(s) not covered by this app</div><div style="margin-top:8px"><b>'+st.d+'</b> done · <b>'+st.p+'</b> in progress · <b>'+(st.t-st.d-st.p)+'</b> not started</div><div class="small muted">Covered in this app: <b>'+st.c+'/'+st.t+'</b> items · not covered: <b>'+(st.t-st.c)+'</b></div>'+(tt!==null?'<div class="small" style="margin-top:4px">Target date: <b>'+tt+'</b> days away · on track needs <b>'+(tt?Math.round(st.need/tt*10)/10:st.need)+'</b> chapters/day and <b>'+(tt?Math.round(st.ext/tt*10)/10:st.ext)+'</b> outside items/day</div>':'')+'</div></div>';
+ h+='<div class="card"><div class="row" style="gap:14px;align-items:flex-end"><label class="small">Chapters per study day<br><input id="paceIn" type="number" min="0" step="0.5" value="'+(ST.pace||"")+'" placeholder="auto ('+pc+')" style="width:110px"></label><label class="small">Questions per study day<br><input id="qpdIn" type="number" min="5" step="5" value="'+(ST.qpd||40)+'" style="width:110px"></label><label class="small">Outside items per day<br><input id="extIn" type="number" min="0.5" step="0.5" value="'+(ST.ext||3)+'" style="width:110px"></label><label class="small">Target date (optional)<br><input id="tgtIn" type="date" value="'+esc(ST.target||"")+'"></label></div><div class="small muted" style="margin-top:8px">Auto pace = chapters you have learned per day you studied (2/day until you have 3 study days). Set estimates on the Study sets page use these numbers.</div></div>';
+  SYL.forEach(function(sec){var ss=sylStats(sec.items),op=ST.sylo[sec.id];
+  h+='<div class="card" style="border-left:4px solid '+sec.color+'"><div class="row" data-syltog="'+sec.id+'" style="cursor:pointer;justify-content:space-between;align-items:center"><b style="font-size:16px">'+esc(sec.title)+'</b><span class="small">'+ss.d+'/'+ss.t+' done · <span class="pill wk">'+dleft(ss.days)+'</span> '+(op?'▾':'▸')+'</span></div><div class="small muted">In this app: '+ss.c+'/'+ss.t+' · not covered: '+(ss.t-ss.c)+'</div><div class="bar" style="margin-top:6px"><i style="width:'+(ss.t?Math.round(ss.d/ss.t*100):0)+'%;background:'+sec.color+'"></i></div>';
+  if(op){h+='<div style="margin-top:8px">';sec.items.forEach(function(it){var f=itFrac(it),ic2=f>=1?'<span style="color:var(--green)">✓</span>':(f>0?'<span style="color:#fbbf24">◐</span>':(it.tp.length?'<span style="color:#22d3ee">○</span>':'<span style="color:#64748b">✗</span>'));
+   var links=it.tp.map(function(t){var o=topic(t),so=suiteObjOf(t);return o?'<button class="btn s'+(isRead(t)?' g':'')+'" data-go="topic" data-arg="'+t+'" style="margin:2px 4px 2px 0">'+(isRead(t)?'✓ ':'')+esc((so?(so.short||so.title.split(/[:—]/)[0])+': ':'')+o.title.replace(/ — .*/,""))+'</button>':"";}).join("");
+   h+='<div style="display:flex;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)"><div style="width:18px">'+ic2+'</div><div style="flex:1"><div>'+esc(it.t)+'</div><div class="small">'+(links||'<span class="muted">Not covered in this app yet — study from another source</span>')+'</div></div><label class="small muted" style="white-space:nowrap"><input type="checkbox" data-syltick="'+it.id+'" '+(ST.syl[it.id]?"checked":"")+'> done</label></div>';});h+='</div>';}
+  h+='</div>';});
+ return h;}
 function render(){side();var m=$("#main"),p=VIEW.p,h="";
- if(p==="home")h=pHome();else if(p==="plan")h=pPlan();else if(p==="topic")h=pTopic(VIEW.a);else if(p==="quiz")h=pQuizSetup();else if(p==="run")h=pRun();else if(p==="res")h=pRes();
+ if(p==="syl")h=pSyl();else if(p==="home")h=pHome();else if(p==="plan")h=pPlan();else if(p==="topic")h=pTopic(VIEW.a);else if(p==="quiz")h=pQuizSetup();else if(p==="run")h=pRun();else if(p==="res")h=pRes();
  else if(p==="drill")h=pDrill();else if(p==="cards")h=pCards();else if(p==="compare")h=pCompare();else if(p==="flags")h=pFlags();else if(p==="quick")h=pQuick();else if(p==="atlas")h=pAtlas();else if(p==="guide")h=pGuide();
  m.innerHTML=h;hdr();
  if(p==="topic"){focusApply();}
  if(p==="quiz")updCount();
  if(p==="run")timer();}
 function updCount(){var c=$("#qcount");if(c)c.textContent=pool(QF).length+" matching questions";}
-function weekQuiz(w,lv){var l=SUITE.questions.filter(function(q){return String(q.w)===String(w)&&(lv==="ALL"||q.lv===lv);});startQuiz(shuffle(l),"practice","Week "+w+" · "+(lv==="ALL"?"All 40":lv==="FY"?"First-year":"Board-level"));}
+function weekQuiz(w,lv){var l=SUITE.questions.filter(function(q){return String(q.w)===String(w)&&(lv==="ALL"||q.lv===lv);});startQuiz(shuffle(l),"practice","Set "+w+" · "+(lv==="ALL"?"All 40":lv==="FY"?"First-year":"Board-level"));}
 function special(k){var Q=SUITE.questions;
  if(k==="mockall"){var all=[];SUITES.forEach(function(x){all=all.concat(shuffle(x.questions).slice(0,Math.ceil(60/SUITES.length)));});startQuiz(shuffle(all).slice(0,60),"exam","All-suites mixed mock");return;}
  if(k==="mock")startQuiz(shuffle(Q).slice(0,40),"exam","40-question mixed mock");
@@ -252,6 +279,7 @@ function lightbox(k,cap){var lb=$("#lb");$("#lbimg").src=img(k);$("#lbimg").clas
 document.addEventListener("click",function(e){var el=e.target;
  var c=el.closest?el:null;if(!c)return;
  var t;
+ if((t=el.closest("[data-syltog]"))){var k=t.getAttribute("data-syltog");ST.sylo[k]=!ST.sylo[k];save();render();return;}
  if((t=el.closest("[data-lb]"))&&!el.closest(".lb")){lightbox(t.getAttribute("data-lb"),t.getAttribute("data-cap"));return;}
  if(el.closest("#lbx")||el.id==="lb"){$("#lb").classList.remove("on");return;}
  if(el.id==="lbimg"){el.classList.toggle("z");return;}
@@ -291,6 +319,11 @@ document.addEventListener("click",function(e){var el=e.target;
  if(el.id==="scrim"){closeSide();return;}
 });
 document.addEventListener("change",function(e){var el=e.target;
+ if(el.getAttribute&&el.getAttribute("data-syltick")){var sid=el.getAttribute("data-syltick");if(ST.syl[sid])delete ST.syl[sid];else{ST.syl[sid]=1;addXP(5,"Syllabus item ticked");}save();render();return;}
+ if(el.id==="paceIn"){ST.pace=Math.max(0,parseFloat(el.value)||0);save();render();return;}
+ if(el.id==="qpdIn"){ST.qpd=Math.max(5,parseFloat(el.value)||40);save();render();return;}
+ if(el.id==="extIn"){ST.ext=Math.max(0.5,parseFloat(el.value)||3);save();render();return;}
+ if(el.id==="tgtIn"){ST.target=el.value||"";save();render();return;}
  if(el.getAttribute("data-f")){QF[el.getAttribute("data-f")]=el.value;updCount();return;}
  if(el.id==="drf"){DRF=el.value;newDrill();render();return;}
  if(el.id==="atf"){ATF=el.value;render();return;}
