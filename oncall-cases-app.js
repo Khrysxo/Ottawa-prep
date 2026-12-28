@@ -4,11 +4,11 @@
 (function(){
 "use strict";
 function J(id){if(window.OCP&&OCP[id])return OCP[id];var el=document.getElementById(id);return el?JSON.parse(el.textContent):{};}
-var IMGS=J("data-imgs"), BASE_CH=J("data-chapters"), CASES=J("data-cases"), BASE_QS=J("data-qs"), SLIDES=J("data-slides"), SIGNS=J("data-signs");
+var IMGS=J("data-imgs"), BASE_CH=J("data-chapters"), CASES=J("data-cases"), BASE_QS=J("data-qs"), SLIDES=J("data-slides"), SIGNS=J("data-signs"), SYL=J("data-syllabus")||[];
 var KEY="oncall_prep_cases_v1", EXAM=new Date(2026,11,23,8,0,0), START=new Date(2026,10,19);
 var S;
 function load(){try{S=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){S=null;}
- if(!S)S={};var d={xp:0,ans:{},read:{},cases:{},week:{},days:{},streak:0,last:"",custom:[],ach:{},goal:10,seen:0,open:{}};
+ if(!S)S={};var d={xp:0,ans:{},read:{},cases:{},week:{},days:{},streak:0,last:"",custom:[],ach:{},goal:10,seen:0,open:{},syl:{},pace:0,target:""};
  for(var k in d){if(!(k in S))S[k]=d[k];}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 load();
@@ -40,8 +40,32 @@ function nAns(){return Object.keys(S.ans).length;}
 function acc(){var k=Object.keys(S.ans),c=0;k.forEach(function(x){if(S.ans[x].ok)c++;});return k.length?Math.round(100*c/k.length):0;}
 function nTopics(){var n=0;CH.forEach(function(c){n+=(c.topics||[]).length;});return n;}
 var tt;function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none";},2200);}
-function daysLeft(){return Math.max(0,Math.ceil((EXAM-new Date())/864e5));}
-function hdr(){var rk=rank();$("hdrXP").innerHTML="<b>"+S.xp+"</b> XP &middot; "+rk.r[1];$("hdrDays").innerHTML="<b>"+daysLeft()+"</b> days";$("hdrStreak").innerHTML="&#128293; <b>"+S.streak+"</b>";}
+/* ---- syllabus tracker ---- */
+function sylItems(){var a=[];SYL.forEach(function(s){s.items.forEach(function(i){a.push(i);});});return a;}
+function itFrac(it){if(S.syl&&S.syl[it.id])return 1;if(!it.tp.length)return 0;var r=0;it.tp.forEach(function(t){if(S.read[t])r++;});return r/it.tp.length;}
+function itDone(it){return itFrac(it)>=1;}
+function sylStats(list){var t=list.length,d=0,c=0,p=0;list.forEach(function(i){var f=itFrac(i);if(f>=1)d++;else if(f>0)p++;if(i.tp.length)c++;});return {t:t,d:d,c:c,p:p,left:t-d};}
+function activeDays(){var n=0;for(var k in S.days){if(S.days[k]>0)n++;}return n;}
+function pace(){if(S.pace>0)return S.pace;var d=sylStats(sylItems()).d,ad=activeDays();return ad>=3&&d>0?Math.max(1,Math.round(d/ad*10)/10):3;}
+function daysLeft(){return Math.ceil(sylStats(sylItems()).left/pace());}
+function toTarget(){if(!S.target)return null;var t=new Date(S.target+"T23:59:00");return Math.max(0,Math.ceil((t-new Date())/864e5));}
+window.sylTick=function(id){S.syl=S.syl||{};if(S.syl[id])delete S.syl[id];else{S.syl[id]=1;addXP(5,"syllabus item");}save();hdr();render();};
+window.setPace=function(v){S.pace=Math.max(0,parseFloat(v)||0);save();hdr();render();};
+window.setTarget=function(v){S.target=v||"";save();render();};
+window.sylTog=function(id){S.open["syl_"+id]=!S.open["syl_"+id];save();render();};
+function sylPage(){var all=sylItems(),st=sylStats(all),pc=pace(),tt=toTarget();
+ var h='<h2>Syllabus tracker</h2><div class="mut">ABR Essentials of Radiology study guide &middot; '+SYL.length+' sections &middot; '+st.t+' items. An item is done when every linked topic is marked complete, or when you tick it yourself (for items not in the app yet, tick once you have studied them elsewhere).</div>';
+ h+='<div class="card hero">'+ringSvg(st.t?st.d/st.t:0,"#34d399")+'<div style="flex:1;min-width:200px"><div class="big">'+daysLeft()+' days</div><div class="mut">left to finish the syllabus at '+pc+' items/day'+(S.pace>0?'':' (auto)')+'</div><div style="margin-top:8px"><b>'+st.d+'</b> done &middot; <b>'+st.p+'</b> in progress &middot; <b>'+(st.t-st.d-st.p)+'</b> not started</div><div class="sm mut">Covered in this app: '+st.c+'/'+st.t+' items &middot; not in the app yet: '+(st.t-st.c)+'</div>'+(tt!==null?'<div class="sm" style="margin-top:4px">Target date: <b>'+tt+'</b> days away &middot; needs <b>'+(tt?Math.ceil(st.left/tt*10)/10:st.left)+'</b> items/day</div>':'')+'</div></div>';
+ h+='<div class="card"><div class="row" style="align-items:center;gap:10px"><label class="sm">Items per study day <input type="number" min="0" step="0.5" value="'+(S.pace||"")+'" placeholder="auto ('+pc+')" style="width:90px" onchange="setPace(this.value)"></label><label class="sm">Target date (optional) <input type="date" value="'+esc(S.target||"")+'" onchange="setTarget(this.value)"></label></div><div class="sm mut" style="margin-top:6px">Auto pace = items you have finished per day you studied (3/day until you have 3 study days).</div></div>';
+ SYL.forEach(function(s){var ss=sylStats(s.items),op=S.open["syl_"+s.id];
+  h+='<div class="card" style="border-left:4px solid '+s.color+'"><div class="row" style="cursor:pointer;align-items:center" onclick="sylTog(\''+s.id+'\')"><b style="flex:1">'+esc(s.title)+'</b><span class="sm">'+ss.d+'/'+ss.t+' done</span><span class="pill">'+(ss.left?('~'+Math.ceil(ss.left/pc)+' days'):'complete')+'</span><span>'+(op?'&#9662;':'&#9656;')+'</span></div><div class="sm mut">In app: '+ss.c+'/'+ss.t+' items &middot; not covered: '+(ss.t-ss.c)+'</div><div class="bar" style="margin-top:4px"><i style="width:'+(ss.t?100*ss.d/ss.t:0)+'%;background:'+s.color+'"></i></div>';
+  if(op){h+='<div style="margin-top:8px">';s.items.forEach(function(it){var f=itFrac(it),dn=f>=1,ic=dn?'<span style="color:#34d399">&#10003;</span>':(f>0?'<span style="color:#fbbf24">&#9680;</span>':(it.tp.length?'<span style="color:#22d3ee">&#9675;</span>':'<span style="color:#64748b">&#10007;</span>'));
+   var links=it.tp.map(function(t){var tt2=topicById(t);return tt2?'<a href="#" onclick="go(\'t:'+t+'\');return false;" style="color:'+(S.read[t]?'#34d399':'#22d3ee')+'">'+esc(tt2.title)+'</a>':"";}).join(" &middot; ");
+   h+='<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><div style="width:18px">'+ic+'</div><div style="flex:1"><div>'+esc(it.t)+'</div><div class="sm">'+(links||'<span class="mut">Not covered in the app yet</span>')+'</div></div><label class="sm mut" style="white-space:nowrap"><input type="checkbox" '+(S.syl&&S.syl[it.id]?"checked":"")+' onchange="sylTick(\''+it.id+'\')"> done</label></div>';});h+='</div>';}
+  h+='</div>';});
+ return h;}
+function topicById(id){for(var i=0;i<CH.length;i++){var t=CH[i].topics||[];for(var j=0;j<t.length;j++)if(t[j].id===id)return t[j];}return null;}
+function hdr(){var rk=rank();$("hdrXP").innerHTML="<b>"+S.xp+"</b> XP &middot; "+rk.r[1];$("hdrDays").innerHTML="<b>"+daysLeft()+"</b> days to finish";$("hdrStreak").innerHTML="&#128293; <b>"+S.streak+"</b>";}
 
 /* ---- images ---- */
 function fig(id,cap){var s=SLIDES[id]||{};var src=IMGS[id]||"";return '<figure class="fig"><img loading="lazy" alt="'+esc(s.t||id)+'" src="'+src+'" data-lb="'+id+'"><figcaption>'+esc(cap||((s.n?s.n+" - ":"")+(s.t||"")))+'</figcaption></figure>';}
@@ -54,7 +78,7 @@ var cur="dash";
 function chOfCur(){if(cur.indexOf("t:")!==0)return null;var o=topicById(cur.slice(2));return o?o.ch.id:null;}
 function side(){var h='<input id="sq" placeholder="Search topics (e.g. torsion, Chance)" style="width:100%;margin:2px 0 6px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-size:14px" oninput="sideFilter(this.value)">';
  var oc=chOfCur();
- h+='<h4>Start</h4>'+nav("dash","Dashboard","#22d3ee")+nav("plan","Study plan (to 23 Dec)","#22d3ee")+nav("how","How to use","#22d3ee");
+ h+='<h4>Start</h4>'+nav("dash","Dashboard","#22d3ee")+nav("syl","Syllabus tracker","#34d399")+nav("plan","Study plan","#22d3ee")+nav("how","How to use","#22d3ee");
  h+='<h4>Practice</h4>'+nav("cases","Lecture cases ("+CASES.length+")","#fbbf24")+nav("qb","Question bank ("+QS.length+")","#fbbf24")+nav("cards","Rapid recall cards","#fbbf24")+nav("slides","All slides ("+Object.keys(IMGS).length+")","#fbbf24");
  h+='<h4>Chapters ('+CH.length+')</h4>';
  CH.forEach(function(c,ci){var t=c.topics||[],r=0;t.forEach(function(x){if(S.read[x.id])r++;});var op=S.open[c.id]||oc===c.id;
@@ -72,15 +96,15 @@ window.tacc=function(b){b.parentNode.classList.toggle("open");};
 
 function render(){var m=$("main");
  if(cur.indexOf("t:")===0){m.innerHTML=topicPage(cur.slice(2));loadExt(cur.slice(2));return;}
- var f={signs:signsPage,dash:dash,plan:plan,how:how,cases:casesPage,qb:qbPage,cards:cardsPage,slides:slidesPage,red:redPage,dec:decPage,exam:examPage,add:addPage,prog:progPage}[cur]||dash;
+ var f={syl:sylPage,signs:signsPage,dash:dash,plan:plan,how:how,cases:casesPage,qb:qbPage,cards:cardsPage,slides:slidesPage,red:redPage,dec:decPage,exam:examPage,add:addPage,prog:progPage}[cur]||dash;
  m.innerHTML=f();if(cur==="qb")qbDraw();if(cur==="cards")cardDraw();if(cur==="cases")caseDraw();}
 
 /* ---- dashboard ---- */
 function ringSvg(p,col){var r=40,c=2*Math.PI*r,o=c*(1-p);return '<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="#243044" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="'+col+'" stroke-width="10" fill="none" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+o.toFixed(1)+'" transform="rotate(-90 50 50)" stroke-linecap="round"/><text x="50" y="56" fill="#e6edf3" font-size="18" font-weight="800" text-anchor="middle">'+Math.round(p*100)+'%</text></svg>';}
 function dash(){var rk=rank(),done=S.days[today()]||0,nx=rk.n?Math.min(1,(S.xp-rk.r[0])/(rk.n[0]-rk.r[0])):1;
- var h='<h2>On Call Prep Cases</h2><div class="mut">Prep for Call exam &middot; Wednesday 23 December 2026</div>';
- h+='<div class="card hero">'+ringSvg(Math.min(1,done/S.goal),"#22d3ee")+'<div style="flex:1;min-width:200px"><div class="big">'+daysLeft()+' days</div><div class="mut">until the exam</div><div style="margin-top:8px">Today: <b>'+done+'/'+S.goal+'</b> questions &middot; streak <b>'+S.streak+'</b> &middot; '+rk.r[1]+'</div><div class="bar" style="margin-top:6px"><i style="width:'+(nx*100)+'%"></i></div><div class="sm mut">'+(rk.n?(rk.n[0]-S.xp)+" XP to "+rk.n[1]:"Top rank reached")+'</div></div></div>';
- h+='<div class="row"><button class="btn" onclick="quickStart(10)">Start today\'s 10</button><button class="btn g" onclick="go(\'cases\')">Lecture cases</button><button class="btn g" onclick="contTopic()">Continue reading</button></div>';
+ var h='<h2>On Call Prep Cases</h2><div class="mut">ABR Essentials of Radiology syllabus</div>';var sst=sylStats(sylItems());
+ h+='<div class="card hero">'+ringSvg(sst.t?sst.d/sst.t:0,"#34d399")+'<div style="flex:1;min-width:200px"><div class="big">'+daysLeft()+' days</div><div class="mut">left to finish the syllabus at '+pace()+' items/day</div><div class="sm" style="margin-top:4px">Syllabus: <b>'+sst.d+'/'+sst.t+'</b> done &middot; in app <b>'+sst.c+'</b> &middot; not covered <b>'+(sst.t-sst.c)+'</b>'+(toTarget()!==null?' &middot; target in <b>'+toTarget()+'</b> days':'')+'</div><div style="margin-top:8px">Today: <b>'+done+'/'+S.goal+'</b> questions &middot; streak <b>'+S.streak+'</b> &middot; '+rk.r[1]+'</div><div class="bar" style="margin-top:6px"><i style="width:'+(nx*100)+'%"></i></div><div class="sm mut">'+(rk.n?(rk.n[0]-S.xp)+" XP to "+rk.n[1]:"Top rank reached")+'</div></div></div>';
+ h+='<div class="row"><button class="btn" onclick="quickStart(10)">Start today\'s 10</button><button class="btn g" onclick="go(\'syl\')">Syllabus tracker</button><button class="btn g" onclick="go(\'cases\')">Lecture cases</button><button class="btn g" onclick="contTopic()">Continue reading</button></div>';
  h+='<div class="one"><span class="lab">One thing today</span>'+esc(tipOfDay())+'</div>';
  h+='<h3>Section suites</h3><div class="grid">';
  CH.forEach(function(c){var t=c.topics||[],r=0;t.forEach(function(x){if(S.read[x.id])r++;});var qn=QS.filter(function(q){return q.ch===c.id;}),qa=qn.filter(function(q){return S.ans[q.id];}).length;
@@ -216,7 +240,7 @@ function progPage(){return '<h2>Progress & backup</h2><div class="card">XP '+S.x
 window.setGoal=function(n){S.goal=n;save();render();};
 window.exportP=function(){var t=JSON.stringify(S);$("pbox").value=t;try{$("pbox").select();document.execCommand("copy");toast("Copied");}catch(e){toast("Select and copy the text");}};
 window.importP=function(){try{var o=JSON.parse($("pbox").value);if(o&&typeof o==="object"){S=o;load2();save();rebuild();side();render();hdr();toast("Restored");}}catch(e){toast("That code is not valid");}};
-function load2(){var d={xp:0,ans:{},read:{},cases:{},week:{},days:{},streak:0,last:"",custom:[],ach:{},goal:10,seen:0,open:{}};for(var k in d){if(!(k in S))S[k]=d[k];}}
+function load2(){var d={xp:0,ans:{},read:{},cases:{},week:{},days:{},streak:0,last:"",custom:[],ach:{},goal:10,seen:0,open:{},syl:{},pace:0,target:""};for(var k in d){if(!(k in S))S[k]=d[k];}}
 var rArm=0;window.resetP=function(){if(!rArm){rArm=1;toast("Tap Reset again within 4 s to erase progress");setTimeout(function(){rArm=0;},4000);return;}rArm=0;{var c=S.custom;S={};load2();S.custom=c;save();side();render();hdr();}};
 
 /* ---- add a chapter ---- */
