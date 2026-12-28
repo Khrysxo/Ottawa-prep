@@ -23,7 +23,7 @@ def add_imgs(newimgs):
         open(R+'/'+fn,'w').write('window.OCP=window.OCP||{};OCP["data-imgs"]=OCP["data-imgs"]||{};(function(o){for(var k in o)OCP["data-imgs"][k]=o[k];})('+json.dumps(shard)+');\n')
         files.append(fn);shard={}
     for k,v in newimgs.items():
-        if sum(len(x) for x in shard.values())+len(v)>1_800_000: flush()
+        if sum(len(x) for x in shard.values())+len(v)>600_000: flush()
         shard[k]=v
     flush()
     h=open(R+'/On_Call_Prep_Cases.html').read()
