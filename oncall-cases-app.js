@@ -61,11 +61,11 @@ function sylPage(){var all=sylItems(),st=sylStats(all),pc=pace(),tt=toTarget();
  SYL.forEach(function(s){var ss=sylStats(s.items),op=S.open["syl_"+s.id];
   h+='<div class="card" style="border-left:4px solid '+s.color+'"><div class="row" style="cursor:pointer;align-items:center" onclick="sylTog(\''+s.id+'\')"><b style="flex:1">'+esc(s.title)+'</b><span class="sm">'+ss.d+'/'+ss.t+' done</span><span class="pill">'+(ss.left?('~'+Math.ceil(ss.left/pc)+' days'):'complete')+'</span><span>'+(op?'&#9662;':'&#9656;')+'</span></div><div class="sm mut">In app: '+ss.c+'/'+ss.t+' items &middot; not covered: '+(ss.t-ss.c)+'</div><div class="bar" style="margin-top:4px"><i style="width:'+(ss.t?100*ss.d/ss.t:0)+'%;background:'+s.color+'"></i></div>';
   if(op){h+='<div style="margin-top:8px">';s.items.forEach(function(it){var f=itFrac(it),dn=f>=1,ic=dn?'<span style="color:#34d399">&#10003;</span>':(f>0?'<span style="color:#fbbf24">&#9680;</span>':(it.tp.length?'<span style="color:#22d3ee">&#9675;</span>':'<span style="color:#64748b">&#10007;</span>'));
-   var links=it.tp.map(function(t){var tt2=topicById(t);return tt2?'<a href="#" onclick="go(\'t:'+t+'\');return false;" style="color:'+(S.read[t]?'#34d399':'#22d3ee')+'">'+esc(tt2.title)+'</a>':"";}).join(" &middot; ");
+   var links=it.tp.map(function(t){var tt2=(topicById(t)||{}).t;return tt2?'<a href="#" onclick="go(\'t:'+t+'\');return false;" style="color:'+(S.read[t]?'#34d399':'#22d3ee')+'">'+esc(tt2.title)+'</a>':"";}).join(" &middot; ");
    h+='<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><div style="width:18px">'+ic+'</div><div style="flex:1"><div>'+esc(it.t)+'</div><div class="sm">'+(links||'<span class="mut">Not covered in the app yet</span>')+'</div></div><label class="sm mut" style="white-space:nowrap"><input type="checkbox" '+(S.syl&&S.syl[it.id]?"checked":"")+' onchange="sylTick(\''+it.id+'\')"> done</label></div>';});h+='</div>';}
   h+='</div>';});
  return h;}
-function topicById(id){for(var i=0;i<CH.length;i++){var t=CH[i].topics||[];for(var j=0;j<t.length;j++)if(t[j].id===id)return t[j];}return null;}
+
 function hdr(){var rk=rank();$("hdrXP").innerHTML="<b>"+S.xp+"</b> XP &middot; "+rk.r[1];$("hdrDays").innerHTML=window.EXAMPLAN?"<b>"+EXAMPLAN.daysTo()+"</b> days to exam · "+daysLeft()+" to finish":"<b>"+daysLeft()+"</b> days to finish";$("hdrStreak").innerHTML="&#128293; <b>"+S.streak+"</b>";}
 
 /* ---- images ---- */
